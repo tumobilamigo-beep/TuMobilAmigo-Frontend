@@ -3,9 +3,9 @@
 // ==========================================
 import { createClient } from '@supabase/supabase-js';
 
-// Reemplaza con tus datos reales del dashboard de Supabase
-const SUPABASE_URL = 'https://dlokwiqheyuanegshzkd.supabase.co';
-const SUPABASE_ANON_KEY = 'TU_ANON_KEY_AQUI'; 
+// Vite usa import.meta.env para leer las variables del archivo .env
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 

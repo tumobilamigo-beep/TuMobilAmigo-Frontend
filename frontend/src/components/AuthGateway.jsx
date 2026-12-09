@@ -2,8 +2,9 @@
 // COMPONENTE: GATEWAY DE AUTENTICACIÓN (src/components/AuthGateway.jsx)
 // ==========================================
 import { useState, useEffect } from 'react';
-import { retrieveLaunchParams } from '@telegram-apps/sdk-react';
+import { retrieveLaunchParams } from '@tma.js/sdk-react';
 import { callEdgeFunction } from '../services/api';
+import RegisterForm from './RegisterForm';
 
 export default function AuthGateway() {
   const [loading, setLoading] = useState(true);
@@ -13,16 +14,18 @@ export default function AuthGateway() {
   useEffect(() => {
     const authenticate = async () => {
       try {
-        // 1. Obtener el initData de Telegram
-        const { initDataRaw } = retrieveLaunchParams();
-        
-        if (!initDataRaw) {
-          throw new Error("No se detectó Telegram. Abre la app desde el bot.");
+        let initDataRaw = "";
+        try {
+          const params = retrieveLaunchParams();
+          initDataRaw = params.initDataRaw || "";
+        } catch (e) {
+          console.log("Modo desarrollo: No se detectó Telegram.");
         }
-
-        // 2. Llamar a la Edge Function auth-webapp que creamos en el backend
+        
+        // Llamamos a la Edge Function con el initData real o con el ID de prueba (dev)
         const response = await callEdgeFunction('auth-webapp', {
-          initData: initDataRaw
+          initData: initDataRaw || null,
+          telegram_id_dev: 123456789 // Nuestro ID de prueba
         });
 
         if (response.success) {
@@ -54,12 +57,11 @@ export default function AuthGateway() {
     );
   }
 
-  // Si el usuario es nuevo (NO está registrado)
+  // Si el usuario es nuevo
   return (
-    <div style={{ padding: 20 }}>
-      <h2>¡Hola, {userData?.telegram_data?.first_name}!</h2>
-      <p>Vamos a crear tu cuenta en Tu Mobil Amigo.</p>
-      <p>(Aquí irá el formulario de registro que haremos en el siguiente paso)</p>
-    </div>
+    <RegisterForm 
+      telegramData={userData?.telegram_data} 
+      onRegistered={() => window.location.reload()} 
+    />
   );
 }
