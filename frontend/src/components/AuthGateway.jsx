@@ -10,15 +10,28 @@ export default function AuthGateway() {
   const [loading, setLoading] = useState(true);
   const [userData, setUserData] = useState(null);
   const [error, setError] = useState(null);
-  
-  // Nuevos estados para el flujo
   const [showRegisterForm, setShowRegisterForm] = useState(false);
 
   useEffect(() => {
     const authenticate = async () => {
       try {
-        const { initDataRaw } = retrieveLaunchParams();
-        if (!initDataRaw) throw new Error("No se detectó Telegram. Abre la app desde el bot.");
+        // ESTRATEGIA DOBLE: Intentar con el objeto global de Telegram (el más confiable)
+        let initDataRaw = window.Telegram?.WebApp?.initData;
+
+        // Si no existe, intentar con la librería
+        if (!initDataRaw) {
+          try {
+            const params = retrieveLaunchParams();
+            initDataRaw = params.initDataRaw || "";
+          } catch (e) {
+            console.log("Fallo la librería SDK.");
+          }
+        }
+
+        // Si después de ambos intentos sigue vacío, lanzamos el error
+        if (!initDataRaw) {
+          throw new Error("No se detectó Telegram. Asegúrate de abrir la app desde el botón del bot.");
+        }
 
         const response = await callEdgeFunction('auth-webapp', { initData: initDataRaw });
         
@@ -44,17 +57,15 @@ export default function AuthGateway() {
   if (loading) return <div style={{ padding: 20, textAlign: 'center', fontFamily: 'sans-serif' }}>Cargando Tu Mobil Amigo... 🚗</div>;
   if (error) return <div style={{ padding: 20, textAlign: 'center', color: 'red', fontFamily: 'sans-serif' }}>Error: {error}</div>;
 
-  // FLUJO 1: Si el usuario decide registrarse (mostramos el formulario)
   if (showRegisterForm) {
     return (
       <RegisterForm 
         telegramData={userData?.telegram_data} 
-        onRegistered={() => window.location.reload()} // Recarga para que el Gateway detecte que ya se registró
+        onRegistered={() => window.location.reload()}
       />
     );
   }
 
-  // FLUJO 2: Si ya está registrado, le damos vía libre
   if (userData?.is_registered) {
     return (
       <div style={{ padding: 20, textAlign: 'center', fontFamily: 'sans-serif' }}>
@@ -65,7 +76,6 @@ export default function AuthGateway() {
     );
   }
 
-  // FLUJO 3: Si NO está registrado, le mostramos la bienvenida y el botón para registrarse
   return (
     <div style={{ padding: 30, textAlign: 'center', fontFamily: 'sans-serif', display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: '80vh' }}>
       <h1 style={{ color: '#0A2A4A' }}>¡Bienvenido a Tu Mobil Amigo!</h1>
