@@ -10,26 +10,24 @@ export default function AuthGateway() {
   const [loading, setLoading] = useState(true);
   const [userData, setUserData] = useState(null);
   const [error, setError] = useState(null);
+  
+  // Nuevos estados para el flujo
+  const [showRegisterForm, setShowRegisterForm] = useState(false);
 
   useEffect(() => {
     const authenticate = async () => {
       try {
-        let initDataRaw = "";
-        try {
-          const params = retrieveLaunchParams();
-          initDataRaw = params.initDataRaw || "";
-        } catch (e) {
-          console.log("Modo desarrollo: No se detectó Telegram.");
-        }
-        
-        // Llamamos a la Edge Function con el initData real o con el ID de prueba (dev)
-        const response = await callEdgeFunction('auth-webapp', {
-          initData: initDataRaw || null,
-          telegram_id_dev: 123456789 // Nuestro ID de prueba
-        });
+        const { initDataRaw } = retrieveLaunchParams();
+        if (!initDataRaw) throw new Error("No se detectó Telegram. Abre la app desde el bot.");
 
+        const response = await callEdgeFunction('auth-webapp', { initData: initDataRaw });
+        
         if (response.success) {
-          setUserData(response);
+          if (response.error === "Usuario suspendido") {
+            setError("Tu cuenta está suspendida. Contacta al administrador.");
+          } else {
+            setUserData(response);
+          }
         } else {
           setError(response.error);
         }
@@ -43,25 +41,52 @@ export default function AuthGateway() {
     authenticate();
   }, []);
 
-  if (loading) return <div style={{ padding: 20, textAlign: 'center' }}>Cargando Tu Mobil Amigo... 🚗</div>;
-  if (error) return <div style={{ padding: 20, textAlign: 'center', color: 'red' }}>Error: {error}</div>;
+  if (loading) return <div style={{ padding: 20, textAlign: 'center', fontFamily: 'sans-serif' }}>Cargando Tu Mobil Amigo... 🚗</div>;
+  if (error) return <div style={{ padding: 20, textAlign: 'center', color: 'red', fontFamily: 'sans-serif' }}>Error: {error}</div>;
 
-  // Si el usuario ya está registrado
+  // FLUJO 1: Si el usuario decide registrarse (mostramos el formulario)
+  if (showRegisterForm) {
+    return (
+      <RegisterForm 
+        telegramData={userData?.telegram_data} 
+        onRegistered={() => window.location.reload()} // Recarga para que el Gateway detecte que ya se registró
+      />
+    );
+  }
+
+  // FLUJO 2: Si ya está registrado, le damos vía libre
   if (userData?.is_registered) {
     return (
-      <div style={{ padding: 20, textAlign: 'center' }}>
-        <h2>Bienvenido de nuevo, {userData.user.nombre}</h2>
+      <div style={{ padding: 20, textAlign: 'center', fontFamily: 'sans-serif' }}>
+        <h2>¡Hola de nuevo, {userData.user.nombre}!</h2>
         <p>Rol: {userData.user.tipo_usuario}</p>
-        <p>(Aquí irá el menú principal y el mapa)</p>
+        <p style={{ color: '#00A8E8', fontWeight: 'bold' }}>(Aquí irá el mapa y la app en el siguiente paso)</p>
       </div>
     );
   }
 
-  // Si el usuario es nuevo
+  // FLUJO 3: Si NO está registrado, le mostramos la bienvenida y el botón para registrarse
   return (
-    <RegisterForm 
-      telegramData={userData?.telegram_data} 
-      onRegistered={() => window.location.reload()} 
-    />
+    <div style={{ padding: 30, textAlign: 'center', fontFamily: 'sans-serif', display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: '80vh' }}>
+      <h1 style={{ color: '#0A2A4A' }}>¡Bienvenido a Tu Mobil Amigo!</h1>
+      <p style={{ fontSize: '16px', color: '#555', marginBottom: '30px' }}>
+        Hola {userData?.telegram_data?.first_name}, aún no tienes una cuenta activa en nuestra plataforma.
+      </p>
+      <button 
+        onClick={() => setShowRegisterForm(true)}
+        style={{ 
+          padding: '15px 20px', 
+          backgroundColor: '#00A8E8', 
+          color: 'white', 
+          border: 'none', 
+          borderRadius: '8px', 
+          fontSize: '18px', 
+          fontWeight: 'bold',
+          cursor: 'pointer'
+        }}
+      >
+        Crear mi cuenta ahora
+      </button>
+    </div>
   );
 }
